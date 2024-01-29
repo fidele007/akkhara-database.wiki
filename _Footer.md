@@ -1,1 +1,1 @@
-We are here.
+This is the Akkhara Database wiki.
