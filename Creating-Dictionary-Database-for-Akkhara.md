@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS info (
 );
 ```
 
-A template database is also [available here]() to get easily get you going.
+> [!IMPORTANT]
+> A template database is also [available here](https://raw.githubusercontent.com/fidele007/akkhara-database/main/template.sqlite3) to easily get you going.
 
 ## `entry` table
 
