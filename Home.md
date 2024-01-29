@@ -1,1 +1,1 @@
-Welcome to the akkhara-database wiki!
+* [Creating Dictionary Database for Akkhara](https://github.com/fidele007/akkhara-database/wiki/Creating-Dictionary-Database-for-Akkhara)
