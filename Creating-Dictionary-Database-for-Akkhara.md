@@ -101,6 +101,9 @@ The first time Akkhara opens an imported database it upgrades it in place to the
 - Full-text search tables are created: `fts_entry` (definitions and examples), `fts_trigram` (keywords) and `fts_def_trigram` (definitions and examples, for partial matches), together with the triggers `entry_ai`, `entry_au` and `entry_ad` that keep them in sync when `entry` rows change.
 - The legacy `alt_keyword` column and `fts_keyword` table are removed if present.
 
+> [!WARNING]
+> Leave `PRAGMA user_version` at its default of `0` in the database you import. Akkhara only runs the upgrade when `user_version` is lower than 2, so a database that already claims version 2 or higher is used as-is, without the search columns and indexes, and searches will fail or return nothing. The file must also be writable, and `entry` must contain at least the `keyword` and `definition` columns, otherwise the upgrade fails.
+
 Because of this:
 
 - The database file will grow after the first open, since the search indexes are stored inside it.
