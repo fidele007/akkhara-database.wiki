@@ -1,6 +1,6 @@
 ## Database Structure
 
-The Akkhara all-in-one dictionary app accepts SQLite database files with the extensions `.db`, `.sqlite`, `.sqlite3` or `.db3`. You only need to create the following two base tables; Akkhara takes care of the rest (see [What Akkhara adds to your database](#what-akkhara-adds-to-your-database)):
+The Akkhara all-in-one dictionary app accepts SQLite database files with the extensions `.db`, `.sqlite`, `.sqlite3` or `.db3`. You only need to create the following base tables (`entry` and `info`, plus the optional `entry_alias`); Akkhara takes care of the rest (see [What Akkhara adds to your database](#what-akkhara-adds-to-your-database)):
 1. `entry` table for the word definition data with the following columns:
     - `id` (`primary key`): unique identifier key for each entry
     - `keyword`: keyword of the definition
@@ -75,7 +75,7 @@ The color is $\color{red}\text{RED}$.
 
 ## `entry_alias` table
 
-Optional. Each row links an alternate keyword (e.g. a variant spelling or an inflected form) to an entry, so searching for the alias also finds that entry:
+Optional. Each row links an alternate keyword (e.g. a variant spelling or an inflected form) to an entry. Aliases are shown with the entry and are matched by the "contains" search (see [How search works](#how-search-works)); exact, starts-with and ends-with searches only look at `entry.keyword`:
 
 ```sql
 INSERT INTO entry_alias (entry_id, alias) VALUES (1, 'aye');
@@ -106,6 +106,28 @@ Because of this:
 - The database file will grow after the first open, since the search indexes are stored inside it.
 - The upgrade runs inside Akkhara (it relies on functions provided by the app), so you can't reproduce it with an external tool such as DB Browser for SQLite. Keep your own copy as a plain base-table database and let the app upgrade the imported copy.
 - Rows inserted into an already-upgraded database by an external tool will have an empty `normalized_keyword`/`rev_keyword`, so they won't show up in searches. Edit your original base-table copy and re-import it instead.
+
+## How search works
+
+Knowing how Akkhara searches helps you structure your data so entries are easy to find.
+
+### Keyword matching
+
+Keywords are normalized before they are compared, on both sides: diacritics are removed, non-breaking and zero-width spaces are dropped, hyphens and en/em dashes become spaces, and the text is uppercased. So `café`, `CAFE` and `Cafe` are equivalent, and `well-known` matches `well known`. You don't need to store extra variants for these cases.
+
+The search types are:
+- **Exact**: the normalized keyword equals the query.
+- **Starts with** and **Ends with**: matched against `entry.keyword` only (ends-with uses the `rev_keyword` column).
+- **Contains**: matched against `entry.keyword` and every `entry_alias.alias`. Queries of 3 or more characters use the `fts_trigram` index; shorter ones fall back to a slower scan.
+- **In definition**: matched against `definition` and `example`. ASCII queries use `fts_entry` (accent-insensitive, whole-word); non-ASCII queries (e.g. Khmer) use `fts_def_trigram` for substring matching when 3 or more characters long, and a slower scan otherwise.
+
+In the "All" mode, results are grouped by type from best to worst match and an entry is not repeated in a lower group.
+
+### What this means for your data
+
+- Put the main form of the word in `keyword`. Anything that must be found by exact or prefix search needs to be in `keyword` itself, since aliases are only searched by "contains".
+- Put searchable text in `definition` and `example`; these are the only columns searched by "in definition". `pronunciation` and `part_of_speech` are not searched.
+- Very large databases are fine, but expect the file to grow after the first open because of the search indexes.
 
 ## P.S.
 
