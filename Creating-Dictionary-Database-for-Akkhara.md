@@ -1,6 +1,6 @@
 ## Database Structure
 
-The Akkhara all-in-one dictionary app currently accepts `.sqlite` database files with the following table structure : 
+The Akkhara all-in-one dictionary app accepts SQLite database files with the extensions `.db`, `.sqlite`, `.sqlite3` or `.db3`. You only need to create the following two base tables; Akkhara takes care of the rest (see [What Akkhara adds to your database](#what-akkhara-adds-to-your-database)):
 1. `entry` table for the word definition data with the following columns:
     - `id` (`primary key`): unique identifier key for each entry
     - `keyword`: keyword of the definition
@@ -8,11 +8,12 @@ The Akkhara all-in-one dictionary app currently accepts `.sqlite` database files
     - `part_of_speech`: part of speech of the keyword
     - `definition`: definition of the keyword
     - `example`: example of the definition if needed
-2. `info` for the dictionary database metadata with columns:
+2. `entry_alias` table (optional) for alternate spellings or forms of a keyword, see [below](#entry_alias-table)
+3. `info` for the dictionary database metadata with columns:
     - `key`: metadata key
     - `value`: metadata value
 
-The database can be created by running the following query:
+The base tables can be created by running the following query:
 
 ```sql
 CREATE TABLE IF NOT EXISTS entry (
@@ -27,6 +28,11 @@ CREATE TABLE IF NOT EXISTS entry (
 CREATE TABLE IF NOT EXISTS info (
         key TEXT NOT NULL UNIQUE,
         value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS entry_alias (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entry_id INTEGER NOT NULL REFERENCES entry(id),
+        alias TEXT NOT NULL
 );
 ```
 
@@ -67,6 +73,17 @@ The color is <span style="color:red">RED</span>.
 
 The color is $\color{red}\text{RED}$.
 
+## `entry_alias` table
+
+Optional. Each row links an alternate keyword (e.g. a variant spelling or an inflected form) to an entry, so searching for the alias also finds that entry:
+
+```sql
+INSERT INTO entry_alias (entry_id, alias) VALUES (1, 'aye');
+```
+
+> [!NOTE]
+> Older databases stored aliases in an `entry.alt_keyword` column, separated by `; `. Akkhara automatically converts that column into `entry_alias` rows and drops it the first time it opens the database, so new databases should use `entry_alias` directly.
+
 ## `info` table
 
 This table is reserved for the metadata of the database itself, including:
@@ -75,6 +92,20 @@ This table is reserved for the metadata of the database itself, including:
 
 > [!TIP]
 > If you're looking for a GUI tool for viewing and editing `sqlite` files, I recommend the cross-platform program **DB Browser for SQLite**: https://sqlitebrowser.org.
+
+## What Akkhara adds to your database
+
+The first time Akkhara opens an imported database it upgrades it in place to the current schema (`PRAGMA user_version = 2`). You don't need to do any of this yourself, but you should know about it:
+
+- Two columns are added to `entry`: `normalized_keyword` (the keyword in a simplified, search-friendly form) and `rev_keyword` (that form reversed, used for "ends with" searches), along with the indexes `idx_norm_kw` and `idx_rev_kw`.
+- Full-text search tables are created: `fts_entry` (definitions and examples), `fts_trigram` (keywords) and `fts_def_trigram` (definitions and examples, for partial matches), together with the triggers `entry_ai`, `entry_au` and `entry_ad` that keep them in sync when `entry` rows change.
+- The legacy `alt_keyword` column and `fts_keyword` table are removed if present.
+
+Because of this:
+
+- The database file will grow after the first open, since the search indexes are stored inside it.
+- The upgrade runs inside Akkhara (it relies on functions provided by the app), so you can't reproduce it with an external tool such as DB Browser for SQLite. Keep your own copy as a plain base-table database and let the app upgrade the imported copy.
+- Rows inserted into an already-upgraded database by an external tool will have an empty `normalized_keyword`/`rev_keyword`, so they won't show up in searches. Edit your original base-table copy and re-import it instead.
 
 ## P.S.
 
